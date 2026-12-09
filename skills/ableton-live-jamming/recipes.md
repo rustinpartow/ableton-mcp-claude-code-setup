@@ -124,5 +124,5 @@ Long chord (dur ~1.8) on each downbeat + a shimmer ping an octave up on the "and
 3. For each trigger k (0..7): `create_clip(track, k, len)` + `add_notes_to_clip` on EVERY track,
    keeping all of trigger k's clips in the SAME slot k. Name clips `"k+1 - <vibe>"`.
 4. `fire_clip` a whole column to audition. User hits the far-right **Scene ▶** to switch all at once.
-5. Remind: ⌘S to save; delete unused tracks in Live for a clean grid (no MCP delete).
+5. Remind: ⌘S to save; delete unused tracks in Live for a clean grid if deletion is not advertised by the installed server and script.
    Make variations differ in BOTH chords and rhythm, all in one key so live guitar stays put.

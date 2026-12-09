@@ -2,7 +2,7 @@
 
 A handoff guide for setting up [`ahujasid/ableton-mcp`](https://github.com/ahujasid/ableton-mcp) as a Model Context Protocol (MCP) server inside [Claude Code](https://claude.com/claude-code), so you can build/edit/jam on MIDI in Ableton Live by talking to Claude.
 
-Tested on: macOS 15 (Sequoia), Apple Silicon, Ableton Live 12.1.5 Trial, Claude Code (Opus 4.7).
+Legacy setup recorded by 2026-06-14: macOS 15, Apple Silicon, Ableton Live 12.1.5 Trial. Its Remote Script and server revisions were not recorded. Current upstream source checked at [b13266a (2026-11-28)](https://github.com/ahujasid/ableton-mcp/tree/b13266a772236970ee9b8b7610cbaae58e11863f); this is source evidence, not a Live installation test.
 
 ---
 
@@ -16,10 +16,10 @@ Once this is working, Claude Code can:
 - Fire clips, fire scenes, start/stop playback
 - Inspect the browser to find specific preset URIs
 
-What it can't do (current state of the tool):
+Limits observed in the legacy installation (versions unknown; discover your own capabilities below):
 
 - Set a clip's visual time signature (only `length` in beats)
-- Delete notes from a clip or clear a clip (`add_notes_to_clip` only **appends**)
+- Delete notes from a clip or clear a clip (the observed `add_notes_to_clip` only appended)
 - Add audio effects programmatically with rich configuration
 - Save the Live project for you (`Cmd+S` is on you — see below)
 
@@ -39,60 +39,24 @@ brew install uv
 
 ---
 
-## Step 1 — Install the Live Remote Script (the part that usually breaks)
+## Step 1 — Identify and install the Live Remote Script
 
-The README for `ableton-mcp` lists two install locations. **Only one of them works on Live 12.** The User Remote Scripts directory (`~/Library/Preferences/Ableton/Live X.X.X/User Remote Scripts/`) is only for Instant Mappings — Live will silently _not_ list a full Control Surface script placed there. See [issue #85](https://github.com/ahujasid/ableton-mcp/issues/85).
+Before changing an existing installation, locate the active User Library in Live under Preferences → Library → Location of User Library. Check both `<User Library>/Remote Scripts/AbletonMCP/__init__.py` and the app-bundle path below. If both exist, the file on disk alone does not establish which copy Live loaded: select the Control Surface and use `get_remote_script_info` as described below. For a versioned script, inspect `SCRIPT_VERSION`; compare the file with a pinned upstream copy using `shasum -a 256` or `cmp`. An unknown or modified file is not proof of a particular version. Keep a backup before replacing either copy.
 
-The script has to live inside the app bundle:
-
-```
-/Applications/Ableton Live <Version>.app/Contents/App-Resources/MIDI Remote Scripts/AbletonMCP/__init__.py
-```
-
-### The gotcha: macOS App Management blocks Terminal from writing there
-
-`cp` from Terminal returns "Operation not permitted" — even with `sudo`, even via `osascript do shell script "..." with administrator privileges`. This is the App Management TCC entitlement, not a unix-perms problem. Moving the .app out of `/Applications` first doesn't help. Stripping the `com.apple.provenance` xattr requires the same entitlement.
-
-### The workaround: use Finder via AppleScript
-
-Finder has the App Management entitlement by default. So we drive Finder to do the copy.
-
-First, download the script to a staging location:
+At [upstream revision b13266a](https://github.com/ahujasid/ableton-mcp/blob/b13266a772236970ee9b8b7610cbaae58e11863f/README.md#installing-the-ableton-remote-script), Live 10.1.13+ supports third-party scripts in the User Library. The default macOS location is `~/Music/Ableton/User Library/Remote Scripts/AbletonMCP/`; a relocated library uses its own `Remote Scripts` folder. The installer discovers the library and backs up a differing script. Preview the targets before installing:
 
 ```bash
-mkdir -p /tmp/ableton-mcp-staging/AbletonMCP
-curl -fsSL \
-  https://raw.githubusercontent.com/ahujasid/ableton-mcp/main/AbletonMCP_Remote_Script/__init__.py \
-  -o /tmp/ableton-mcp-staging/AbletonMCP/__init__.py
+uvx --from 'ableton-mcp==1.5.0' ableton-mcp-install-script --list-targets
+uvx --from 'ableton-mcp==1.5.0' ableton-mcp-install-script
+# If auto-detection misses your library:
+uvx --from 'ableton-mcp==1.5.0' ableton-mcp-install-script --target "/path/to/User Library/Remote Scripts"
 ```
 
-Then find your installed Live version:
+These commands pin package 1.5.0, whose bundled script matches the pinned source revision. Install the matching script after upgrading the server and verify the loaded versions. The old `~/Library/Preferences/Ableton/Live <version>/User Remote Scripts` directory is distinct from the User Library location; upstream describes it as a legacy instant-mapping location.
 
-```bash
-defaults read "/Applications/Ableton Live 12 Trial.app/Contents/Info.plist" CFBundleShortVersionString
-# → e.g. "12.1.5"
-```
+### Legacy app-bundle installation (recorded by 2026-06-14)
 
-Replace the app name below with whatever you actually have (`Ableton Live 12 Suite.app`, `Ableton Live 12 Standard.app`, etc.):
-
-```bash
-osascript <<'EOF'
-set src to POSIX file "/tmp/ableton-mcp-staging/AbletonMCP" as alias
-set dst to POSIX file "/Applications/Ableton Live 12 Trial.app/Contents/App-Resources/MIDI Remote Scripts" as alias
-tell application "Finder"
-  duplicate src to dst
-end tell
-EOF
-```
-
-macOS will prompt for your password the first time. Approve it.
-
-Verify the file landed:
-
-```bash
-ls -la "/Applications/Ableton Live 12 Trial.app/Contents/App-Resources/MIDI Remote Scripts/AbletonMCP/"
-# → should show __init__.py (~45KB)
-```
+The earlier Live 12.1.5 setup used `/Applications/Ableton Live <Version>.app/Contents/App-Resources/MIDI Remote Scripts/AbletonMCP/__init__.py`. Terminal writes to the bundle were blocked on that machine, so the operator staged the script and used Finder/AppleScript to copy it. This is historical evidence for that installation, not a requirement to modify the app bundle today. The [original Finder procedure](https://github.com/rustinpartow/ableton-mcp-claude-code-setup/blob/a0bbf515f4dd7760e862bcb01922df45abd2d416/README.md) remains in repository history. The script revision and file hash were not recorded; do not assume it matches the current server. Avoid leaving competing copies when migrating, and retain a backup of the old file.
 
 ### Activate it in Live
 
@@ -100,21 +64,21 @@ ls -la "/Applications/Ableton Live 12 Trial.app/Contents/App-Resources/MIDI Remo
 2. Launch Live, open Preferences → **Link, Tempo & MIDI**.
 3. Find any unused row in the MIDI section, set **Control Surface = AbletonMCP**, leave **Input / Output = None**.
 
-If `AbletonMCP` doesn't appear in the dropdown, check `~/Library/Preferences/Ableton/Live <Version>/Log.txt` for Python errors. If you see none and the file is in the right spot, you probably installed it into the wrong Live version's bundle.
+If `AbletonMCP` doesn't appear in the dropdown, check `~/Library/Preferences/Ableton/Live <Version>/Log.txt` for Python errors. Check the actual User Library path, any competing app-bundle copy, and the Live version being launched.
 
 ---
 
 ## Step 2 — Register the MCP server with Claude Code
 
 ```bash
-claude mcp add AbletonMCP -s user -- uvx ableton-mcp
+claude mcp add AbletonMCP -s user -- uvx 'ableton-mcp==1.5.0'
 ```
 
 Verify:
 
 ```bash
 claude mcp list | grep AbletonMCP
-# → AbletonMCP: uvx ableton-mcp - ✓ Connected
+# → AbletonMCP: uvx ableton-mcp==1.5.0 - ✓ Connected
 ```
 
 If it shows "Failed to connect," confirm `uvx` is on your PATH and that Live is running with `AbletonMCP` selected as a Control Surface.
@@ -151,7 +115,7 @@ MCP tools are only loaded at session start. After you've registered the server a
 
 > _"What tracks are in my Live session right now?"_
 
-If it answers with real track data, you're set.
+Then call `get_remote_script_info` and inspect the loaded `script_version`, expected version, and `capabilities`; also inspect the MCP client's advertised tools. A tool must be exposed by the server and supported by the loaded script. Older scripts may lack the handshake; treat their capabilities as unknown, not as current. On a saved, isolated test set, create a MIDI clip, read it back with `get_clip_notes`, clear and read it again if advertised, then delete the test clip if advertised. The pinned script denies delete-category actions, including clear and delete, by default; respect the configured safety policy and do not change it just to run a test. Check errors and the resulting Live state before using these actions on real work. See the [pinned server](https://github.com/ahujasid/ableton-mcp/blob/b13266a772236970ee9b8b7610cbaae58e11863f/MCP_Server/server.py) and [script](https://github.com/ahujasid/ableton-mcp/blob/b13266a772236970ee9b8b7610cbaae58e11863f/AbletonMCP_Remote_Script/__init__.py) for the source-checked tool and command names.
 
 ---
 
@@ -175,7 +139,7 @@ To fire a whole scene: hit the small triangle at the right end of the scene name
 
 ### 4. `add_notes_to_clip` appends, doesn't replace
 
-There's no "delete notes" or "clear clip" tool exposed. If you tell Claude "rewrite the bass," what it'll actually do (and what works fine) is write a new version into the next empty slot and fire that clip. Live auto-stops the old slot on the same track.
+`add_notes_to_clip` appends. At the pinned upstream revision, server and Remote Script 1.9.0 expose `get_clip_notes`, `clear_notes_from_clip`, and `delete_clip`. Clearing then adding can replace MIDI notes; confirm both sides advertise the commands and test on an isolated set first. In the legacy installation, clearing was unavailable, so writing to a new empty slot was the fallback.
 
 ### 5. The browser API returns massive JSON
 
@@ -226,13 +190,13 @@ This goes for any jam scaffold but especially relevant here: drummers will fill 
 
 | Symptom                                                                  | Most likely cause                                                         | Fix                                                                  |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `AbletonMCP` not in Control Surface dropdown                             | Script in User Remote Scripts dir, not in app bundle                      | Re-install via the Finder/osascript method above                     |
+| `AbletonMCP` not in Control Surface dropdown | Wrong User Library location or script failed to load | Check the actual User Library path, restart Live, and inspect its log |
 | Script in the right place but still no dropdown entry                    | Live wasn't fully quit before being relaunched                            | `Cmd+Q` Live, relaunch                                               |
 | `claude mcp list` shows `Failed to connect` for AbletonMCP               | `uvx` not on PATH, OR Live isn't running with the Control Surface enabled | `brew install uv` + check Live preferences                           |
 | Every MCP call silently fails with "permission denied in don't ask mode" | `defaultMode: "dontAsk"` in settings.json                                 | `/permissions` → add `mcp__AbletonMCP__*`                            |
 | MCP tools don't show up in a session                                     | Server connected after session start                                      | `/exit` and relaunch Claude Code                                     |
 | Session keeps reverting to a blank project                               | Connection drop + project was unsaved                                     | Save in Live (`Cmd+S`) — save before AND after every meaningful step |
-| `Operation not permitted` writing into the app bundle                    | macOS App Management TCC                                                  | Use the Finder/osascript trick — don't waste time on `sudo`          |
+| `Operation not permitted` writing into the app bundle | macOS app-bundle protection | Use the supported User Library installer above |
 | `get_browser_items_at_path` "exceeds maximum allowed tokens"             | Big category folder                                                       | Output was auto-saved to a file — process with `jq` + python filter  |
 | Notes you wrote "got added on top of" the old ones                       | `add_notes_to_clip` appends                                               | Write the new version into the next clip slot and fire that          |
 

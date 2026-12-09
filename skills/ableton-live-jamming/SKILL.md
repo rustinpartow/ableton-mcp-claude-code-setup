@@ -6,20 +6,20 @@ description: Compose, arrange, and build live-jammable loop sets in Ableton Live
 # Ableton Live Jamming (via AbletonMCP)
 
 Drives Ableton Live through the `mcp__AbletonMCP__*` tools. Read this FIRST — the installed
-remote script has sharp edges that will silently waste work if you don't plan around them.
+server and loaded Remote Script may have different capabilities. Before editing, inspect the client tool list and call `get_remote_script_info` when available; check its version and capabilities. See the repository README for installation paths, source links, and an isolated test procedure. Unknown or mismatched versions require conservative handling.
 
-## Hard limits of the installed build (verified the hard way)
+## Legacy observations (recorded by 2026-06-14; versions unknown)
+
+These observations describe one installation, not every current build. At pinned upstream revision `b13266a772236970ee9b8b7610cbaae58e11863f`, Remote Script 1.9.0 and the server expose `get_clip_notes`, `clear_notes_from_clip`, and `delete_clip`. Use them only when the server exposes the tool and the loaded script advertises the corresponding capability. Clear followed by add replaces MIDI notes; verify the result in an isolated test project. The pinned script denies clear and delete by default under its safety policy. `add_notes_to_clip` still appends.
 
 - **SAVE OFTEN — tell the user to hit ⌘S.** Under heavy ops (big browser queries, rapid calls)
   the socket drops with `Connection reset by peer` and **Live snaps back to the last saved state
   on disk**, destroying unsaved tracks/clips. This dropped a whole track twice in one session.
-- **`add_notes_to_clip` is APPEND-only.** It never replaces. To "redo" a clip's content you must
-  make a NEW clip in another slot. Plan note data before writing.
-- **No delete / no mixer control.** There is NO delete-clip, delete-track, set-volume, set-mute,
-  set-loop, or create-scene tool. You cannot clean up or mix via MCP — instruct the user to do
-  deletes/levels/loop-off by hand in Live.
-- **Session is capped at 8 scene slots** (`clip_index` 0–7). Creating a clip at slot 8+ errors
-  `Clip index out of range`. There's no way to add scenes via MCP.
+- **`add_notes_to_clip` is APPEND-only.** It never replaces. In the legacy build, a new clip in another slot was the fallback for a rewrite. Plan note data before writing.
+- **Legacy build: no delete / no mixer control.** There was no delete-clip, delete-track, set-volume, set-mute,
+  set-loop, or create-scene tool. If unavailable in the installed versions, use Live for those actions.
+- **The observed session had 8 scene slots** (`clip_index` 0–7). Creating a clip at slot 8+ errors
+  `Clip index out of range`. Do not assume that limit applies to other sessions.
 - **Arrangement view is unavailable** in this build: `switch_to_arrangement_view` and
   `duplicate_to_arrangement` both return `Unknown command`. For a non-looping / through-composed
   song, write ONE long Session clip per track (e.g. 96 beats) instead of timeline arranging.
@@ -33,7 +33,7 @@ remote script has sharp edges that will silently waste work if you don't plan ar
    clobbering existing work. New track lands at the next index; its log name is 1-based
    (`"21-MIDI"` = index 20).
 2. Name tracks/clips (`set_track_name`, `set_clip_name`) — names are the only labels you get
-   (scenes can't be renamed, so name clips like `"1 - Em clave"`).
+   (if scenes cannot be renamed, name clips like `"1 - Em clave"`).
 3. Load sounds (see `reference.md` for URI forms and good presets).
 4. `create_clip` (length in beats) → `add_notes_to_clip` → optionally `set_clip_name`.
    Clips on different tracks/slots are independent → batch their calls in parallel.
@@ -59,7 +59,7 @@ remote script has sharp edges that will silently waste work if you don't plan ar
 - **Make variations actually differ**: change the chord movement AND the rhythm between scenes,
   not just one. (e.g. 1: locked Em clave, 2: driving Em→C, 3: spacious Em→G, 4: Em→C→G→D drift.)
 - **Audibility**: default Operator = near-silent sine; pick a named preset instead. Add a
-  **Saturator** for presence since you can't raise the fader via MCP. Sustained bass on Analog
+  **Saturator** for presence if the installed tools cannot raise the fader. Sustained bass on Analog
   decays fast and hides under big chords — add a short punchy root pulse on the beats to make it cut.
 - **No real lyrics**: synth "vocal" patches sing vowels, they do NOT pronounce words. For
   intelligible lyrics the user needs a real vocal-synth tool, a recorded take, or Live's Vocoder.

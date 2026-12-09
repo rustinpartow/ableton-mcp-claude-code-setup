@@ -40,7 +40,7 @@
   `load_drum_kit(track, rack_uri, kit_path)`, `create_clip(track, slot, length)`,
   `add_notes_to_clip(track, slot, notes)`, `set_clip_name`, `set_tempo(bpm)`.
 - Play: `fire_clip(track, slot)`, `stop_clip(track, slot)`, `start_playback`, `stop_playback`.
-- Unsupported in current build: `switch_to_arrangement_view`, `duplicate_to_arrangement`.
+- Unsupported in the recorded legacy build (versions unknown): `switch_to_arrangement_view`, `duplicate_to_arrangement`.
 
 ## Default test creds / context
 
